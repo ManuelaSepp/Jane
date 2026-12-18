@@ -23,7 +23,7 @@ beginn.addEventListener("blur",()=>zeitFormatieren(beginn));
 ende.addEventListener("blur",()=>zeitFormatieren(ende)); beginn2.addEventListener("blur",()=>zeitFormatieren(beginn2)); ende2.addEventListener("blur",()=>zeitFormatieren(ende2));
 abwesenheit.onchange=handleAbwesenheit;
 fahrziel.onchange=renderFahrtInfo;
-$("fahrtHinzufuegen").onclick=fahrtHinzufuegen;
+$("fahrtHinzufuegen").onclick=()=>fahrtHinzufuegen(false);$("fahrtEinfachHinzufuegen").onclick=()=>fahrtHinzufuegen(true);
 $("prevMonth").onclick=()=>monatWechseln(-1);
 $("nextMonth").onclick=()=>monatWechseln(1);
 datum.onchange=datumGeaendert;
@@ -175,7 +175,8 @@ function renderFahrtInfo(){
   const z=gewaehltesZiel();
   $("fahrtInfo").classList.toggle("hidden",!z);
   $("fahrtKm").textContent=z?format(z.kmHinRueck)+" km":"0 km";
-  $("fahrtHinzufuegen").disabled=!z;
+  $("fahrtKmEinfach").textContent=z?format(z.kmEinfach)+" km":"0 km";
+  $("fahrtHinzufuegen").disabled=!z;$("fahrtEinfachHinzufuegen").disabled=!z||!(Number(z.kmEinfach)>0);
 }
 function renderFahrzielDropdown(){
   const wert=fahrziel.value;
@@ -206,14 +207,20 @@ function aktualisiereFahrzielNamen(){
     }
   });
 }
-function fahrtHinzufuegen(){
+// Einfache Fahrt erkennen: Kilometer entsprechen der einfachen Strecke des Fahrziels.
+function fahrtIstEinfach(f){
+  const z=state.fahrziele.find(x=>String(x.id||"")===String(f.fahrzielId||""));
+  if(!z)return false;const e=Number(z.kmEinfach||0),h=Number(z.kmHinRueck||0),k=Number(f.kilometer||0);
+  return e>0&&Math.abs(e-h)>0.05&&Math.abs(k-e)<0.05;
+}
+function fahrtHinzufuegen(einfach){
   const z=gewaehltesZiel();
   if(!z)return;
   state.aktuelleFahrten.push({
     id:"fahrt_"+Date.now()+"_"+state.aktuelleFahrten.length,
     fahrzielId:z.id,
     fahrziel:z.name,
-    kilometer:Number(z.kmHinRueck||0)
+    kilometer:Number((einfach?z.kmEinfach:z.kmHinRueck)||0)
   });
   fahrziel.value="";
   renderFahrtInfo();
@@ -234,7 +241,7 @@ function renderAktuelleFahrten(){
   state.aktuelleFahrten.forEach((f,i)=>{
     const d=document.createElement("div");d.className="entry-trip-item";
     const info=document.createElement("div");
-    info.innerHTML=`<strong>${htmlSicher(f.fahrziel)}</strong><small>Hin & Rück: ${format(f.kilometer)} km</small>`;
+    info.innerHTML=`<strong>${htmlSicher(f.fahrziel)}</strong><small>${fahrtIstEinfach(f)?"Nur einfach":"Hin & Rück"}: ${format(f.kilometer)} km</small>`;
     const b=document.createElement("button");b.type="button";b.className="danger";b.textContent="Entfernen";b.disabled=!!f.bezahlt||!!state.jahresEintraege.find(x=>x.datum===state.originalDatum)?.kmBezahlt;b.onclick=()=>fahrtEntfernen(i);
     d.append(info,b);if(state.originalDatum&&f.id&&$("kmModus").value==="km"){const pay=document.createElement("button");pay.type="button";pay.textContent=f.bezahlt?"✓ Bezahlt":"Fahrt bezahlt";pay.disabled=!!f.bezahlt;pay.onclick=()=>leistungBezahlt("fahrt",f.id);d.append(pay);}g.appendChild(d);
   });
@@ -498,7 +505,7 @@ function eintragLaden(e){
   renderFahrtInfo();
   renderAktuelleFahrten();
   stundenBerechnen();
-  editMode(true);renderEinzelstatus(e);if(e.bezahlt){beginn.disabled=true;ende.disabled=true;beginn2.disabled=true;ende2.disabled=true;}if(e.kmBezahlt){$("kmModus").disabled=true;$("kmPauschal").disabled=true;$("fahrtHinzufuegen").disabled=true;}
+  editMode(true);renderEinzelstatus(e);if(e.bezahlt){beginn.disabled=true;ende.disabled=true;beginn2.disabled=true;ende2.disabled=true;}if(e.kmBezahlt){$("kmModus").disabled=true;$("kmPauschal").disabled=true;$("fahrtHinzufuegen").disabled=true;$("fahrtEinfachHinzufuegen").disabled=true;}
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function arbeitszeitKopieren(mitFahrten=false){
